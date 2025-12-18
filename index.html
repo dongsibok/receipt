@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영수증 목록</title>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            padding: 20px;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 800px;
+            margin: auto;
+            border: 1px solid #333;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid #333;
+            padding: 1px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .empty-box {
+            width: 100%;
+            min-height: 500px;
+            height: auto;
+            border: 1px solid #333;
+            background-color: transparent;
+        }
+        .header-table {
+            margin-top: 20px;
+        }
+        .data-table {
+            margin-top: 10px;
+        }
+        .header-table td {
+            font-weight: bold;
+            text-align: center;
+            width: 25%;
+            background-color: #f2f2f2;
+        }
+        .header-table .input-cell {
+            width: 75%;
+            font-weight: normal;
+            background-color: white;
+            text-align: center;
+        }
+        input[type="text"] {
+            width: 100%;
+            box-sizing: border-box;
+            border: none;
+            outline: none;
+            font-weight: normal;
+            background-color: white;
+            padding: 0;
+            margin: 0;
+            font-size: 1.2em;
+            text-align: center;
+        }
+        
+        .button-container {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 10px auto;
+        }
+        
+        .print-button, .save-button {
+            width: 150px;
+            padding: 10px;
+            text-align: center;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .print-button {
+            background-color: #4a6da7;
+        }
+        
+        .print-button:hover {
+            background-color: #3a5c88;
+        }
+        
+        .save-button {
+            background-color: #0f9d58;
+        }
+        
+        .save-button:hover {
+            background-color: #0d8348;
+        }
+        
+        .save-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+            display: none;
+        }
+        
+        .message.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+        
+        .message.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        @media print {
+            body {
+                padding: 0;
+                margin: 0;
+            }
+            .container {
+                box-shadow: none;
+                border: none;
+            }
+            input {
+                border: none;
+                background-color: transparent;
+            }
+            .empty-box {
+                min-height: 800px;
+            }
+            .button-container, .message {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>영  수  증  목  록</h1>
+
+    <div id="message" class="message"></div>
+
+    <div class="button-container">
+        <button class="print-button" onclick="window.print()">인쇄</button>
+        <button class="save-button" id="saveButton" onclick="saveToGoogleSheets()">구글 시트에 저장</button>
+    </div>
+
+    <table class="header-table">
+        <tbody>
+            <tr>
+                <td>기안명(상세내역)</td>
+                <td class="input-cell">
+                    <input type="text" id="draftName">
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>건수</th>
+                <th>금액</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>
+                    <input type="text" id="countInput" onblur="formatCount(this)">
+                </td>
+                <td>
+                    <input type="text" id="amountInput" onblur="formatAmount(this)">
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="empty-box"></div>
+</div>
+
+<script>
+    // Google Apps Script 웹 앱 URL을 여기에 입력하세요
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxCu5CKCpGEvr0AjeFEshRB9sdLeC6KQTt5KeJmDrmrp0PztatdIifFHPiYvugsigpb/exec';
+
+    function formatCount(input) {
+        let value = input.value.replace(/[^0-9]/g, '');
+        if (value) {
+            input.value = value + "건";
+        }
+    }
+
+    function formatAmount(input) {
+        let value = input.value.replace(/[^0-9]/g, '');
+        if (value) {
+            value = Number(value).toLocaleString('ko-KR');
+            input.value = "금" + value + "원";
+        }
+    }
+    
+    function showMessage(text, type) {
+        const messageDiv = document.getElementById('message');
+        messageDiv.textContent = text;
+        messageDiv.className = 'message ' + type;
+        messageDiv.style.display = 'block';
+        
+        setTimeout(() => {
+            messageDiv.style.display = 'none';
+        }, 5000);
+    }
+    
+    function extractNumber(text) {
+        return text.replace(/[^0-9]/g, '');
+    }
+    
+    async function saveToGoogleSheets() {
+        const draftName = document.getElementById('draftName').value;
+        const countText = document.getElementById('countInput').value;
+        const amountText = document.getElementById('amountInput').value;
+        
+        if (!draftName || !countText || !amountText) {
+            showMessage('❌ 모든 필드를 입력해주세요.', 'error');
+            return;
+        }
+        
+        const count = extractNumber(countText);
+        const amount = extractNumber(amountText);
+        const timestamp = new Date().toLocaleString('ko-KR');
+        
+        const saveButton = document.getElementById('saveButton');
+        saveButton.disabled = true;
+        saveButton.textContent = '저장 중...';
+        
+        try {
+            const response = await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    timestamp: timestamp,
+                    draftName: draftName,
+                    count: count,
+                    amount: amount
+                })
+            });
+            
+            // no-cors 모드에서는 응답을 읽을 수 없으므로 성공으로 간주
+            showMessage('✅ 구글 시트에 저장되었습니다!', 'success');
+            
+            // 입력 필드 초기화 (선택사항)
+            // document.getElementById('draftName').value = '';
+            // document.getElementById('countInput').value = '';
+            // document.getElementById('amountInput').value = '';
+            
+        } catch (error) {
+            showMessage(`❌ 저장 실패: ${error.message}`, 'error');
+            console.error('Error:', error);
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = '구글 시트에 저장';
+        }
+    }
+</script>
+
+</body>
+</html>
